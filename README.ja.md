@@ -14,8 +14,14 @@ import { toUsdz } from "gltf2usd-js";
 const usdz = toUsdz(glbBytes); // Uint8Array。そのまま保存したり AR Quick Look で開いたりできる
 ```
 
+## 開発の動機
+
+- **変換をフロントエンドで完結させたい。** USDZ を作るには、ふつうサーバーやデスクトップのツールが必要です。このライブラリは変換をすべてブラウザの中で行うので、変換用のサーバーは要らず、モデルを利用者の端末の外に送る必要もありません。
+- **`usdzconvert` の代わりが必要になった。** glTF から USDZ への変換には、Apple が Python で提供していた `usdzconvert` がよく使われていましたが、ダウンロードも更新もできなくなりました。このプロジェクトは、`usdzconvert` にも Python にも頼らずに glTF を USDZ に変換する手段を提供します。
+
 ## 目次
 
+- [開発の動機](#開発の動機)
 - [インストール](#インストール)
 - [使い方](#使い方) — [Node.js](#nodejs)、[ブラウザ](#ブラウザ)、[CLI](#cli)
 - [API](#api)
