@@ -1,13 +1,13 @@
 // Type check of src/index.d.ts: `npm run test:types` (tsc --noEmit, never executed).
 // Imports the package by name so the "exports" / "types" entries in package.json are checked too.
 import {
-  toUsda, toUsdz, toUsdaAsync, toUsdzAsync,
+  toUsda, toUsdc, toUsdz, toUsdaAsync, toUsdcAsync, toUsdzAsync,
   glbToUsda, glbToUsdz, glbToUsdaAsync, glbToUsdzAsync, gltfToUsda,
-  parseGltf, parseGLB, GltfAsset, resolveResource, gltfToStage, writeUsda, packUsdz, Layer, Prim,
+  parseGltf, parseGLB, GltfAsset, resolveResource, gltfToStage, writeUsda, writeUsdc, packUsdz, Layer, Prim,
   GltfValidationError, UsdzLimitError, DataUnavailableError, DEFAULT_LIMITS, browserImageConverter,
 } from "gltf2usd-js";
 import type {
-  GltfInput, GltfJson, ConvertOptions, AsyncConvertOptions, ImageConverter, Limits, UsdaResult,
+  GltfInput, GltfJson, ConvertOptions, AsyncConvertOptions, ImageConverter, Limits, UsdaResult, UsdcResult,
   PackagedFile, ResourceSource,
 } from "gltf2usd-js";
 
@@ -43,6 +43,8 @@ const s: string = usda;
 const f: PackagedFile[] = files;
 const usdz2: Uint8Array = toUsdz("{}", options);
 const usda2: UsdaResult = toUsda(json);
+const { usdc }: UsdcResult = toUsdc(json, options);
+const usdz3: Uint8Array = toUsdz(json, { layerFormat: "usdc" });
 
 // Async conversion with a custom image converter (sync or async result).
 const convertImage: ImageConverter = async (data, mimeType) =>
@@ -53,6 +55,7 @@ async function run(): Promise<void> {
   const a: UsdaResult = await glbToUsdaAsync("{}", { convertImage: () => null });
   const z2: Uint8Array = await toUsdzAsync(bytes, asyncOptions);
   const a2: UsdaResult = await toUsdaAsync(json);
+  const c2: UsdcResult = await toUsdcAsync(json, asyncOptions);
   const b = await browserImageConverter(bytes, "image/webp");
   if (b) {
     const m: "image/png" | "image/jpeg" = b.mimeType;
@@ -85,6 +88,7 @@ const found: Uint8Array | null = resolveResource(resources[2], "scene.bin");
 const stage = gltfToStage(asset, { instancing: true });
 const layer: Layer = stage.layer;
 const text: string = writeUsda(layer);
+const crate: Uint8Array = writeUsdc(layer);
 const packed: Uint8Array = packUsdz([{ name: "model.usda", bytes: new TextEncoder().encode(text) }, ...stage.files]);
 const viaAsset = gltfToUsda(asset, { onWarning: () => {} });
 
@@ -106,6 +110,8 @@ const variantContainer: Prim = root.variant("materialVariant", "default");
 glbToUsdz(bytes, { animationMode: "matrix" });
 // @ts-expect-error doubleSided is "attribute" | "faces"
 glbToUsdz(bytes, { doubleSided: true });
+// @ts-expect-error layerFormat is "usda" | "usdc"
+glbToUsdz(bytes, { layerFormat: "usd" });
 // @ts-expect-error unknown limit
 glbToUsdz(bytes, { limits: { maxTriangles: 1 } });
 // @ts-expect-error numbers are not glTF input

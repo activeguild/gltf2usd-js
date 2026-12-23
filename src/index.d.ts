@@ -112,7 +112,12 @@ export interface ConvertOptions extends StageOptions {
   resources?: ResourceSource;
   /** Resource limits; unspecified ones keep their `DEFAULT_LIMITS` value. */
   limits?: Partial<Limits>;
-  /** File name of the root layer inside the USDZ. Default `"model.usda"`. */
+  /**
+   * Root layer of the USDZ: `"usda"` (text, default) or `"usdc"` (binary: smaller, full float
+   * precision, required by Reality Converter). A `layerName` ending in `.usdc` also selects it.
+   */
+  layerFormat?: "usda" | "usdc";
+  /** File name of the root layer inside the USDZ. Default `"model.usda"` / `"model.usdc"`. */
   layerName?: string;
 }
 
@@ -136,6 +141,13 @@ export interface UsdaResult {
   files: PackagedFile[];
 }
 
+export interface UsdcResult {
+  /** The root layer as USDC (Crate) bytes. */
+  usdc: Uint8Array;
+  /** Textures the layer references, by the relative paths it uses. */
+  files: PackagedFile[];
+}
+
 export interface StageResult {
   layer: Layer;
   files: PackagedFile[];
@@ -148,11 +160,17 @@ export interface StageResult {
 /** glTF → USDA text plus the textures it references. Accepts GLB and .gltf. */
 export function toUsda(input: GltfInput, options?: ConvertOptions): UsdaResult;
 
+/** glTF → USDC (binary USD) plus the textures it references. Accepts GLB and .gltf. */
+export function toUsdc(input: GltfInput, options?: ConvertOptions): UsdcResult;
+
 /** glTF → USDZ bytes. Accepts GLB and .gltf. */
 export function toUsdz(input: GltfInput, options?: ConvertOptions): Uint8Array;
 
 /** Like `toUsda`, but first converts images USDZ cannot hold (e.g. WebP) with `convertImage`. */
 export function toUsdaAsync(input: GltfInput, options?: AsyncConvertOptions): Promise<UsdaResult>;
+
+/** Like `toUsdc`, but first converts images USDZ cannot hold (e.g. WebP) with `convertImage`. */
+export function toUsdcAsync(input: GltfInput, options?: AsyncConvertOptions): Promise<UsdcResult>;
 
 /** Like `toUsdz`, but first converts images USDZ cannot hold (e.g. WebP) with `convertImage`. */
 export function toUsdzAsync(input: GltfInput, options?: AsyncConvertOptions): Promise<Uint8Array>;
@@ -220,6 +238,9 @@ export function gltfToStage(asset: GltfAsset, options?: StageOptions): StageResu
 
 /** USD layer → USDA text. */
 export function writeUsda(layer: Layer): string;
+
+/** USD layer → USDC (Crate 0.8.0) bytes, with full float / double precision. */
+export function writeUsdc(layer: Layer): Uint8Array;
 
 /**
  * Files → USDZ bytes (stored, 64-byte aligned). The first entry must be the root layer

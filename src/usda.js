@@ -78,7 +78,9 @@ function writeProp(lines, prop, depth) {
 
   // Declaration / default value / connection line; property metadata attaches here.
   let head = null;
-  if (prop.connect !== undefined) head = `${decl}.connect = <${prop.connect}>`;
+  // (A connection line cannot carry metadata, so then the declaration comes first.)
+  const connection = prop.connect !== undefined ? `${decl}.connect = <${prop.connect}>` : null;
+  if (connection) head = meta.length ? decl : connection;
   else if (prop.value !== undefined) head = `${decl} = ${fmtValue(prop.typeName, prop.value)}`;
   else if (!prop.timeSamples || meta.length) head = decl;
   if (head !== null) {
@@ -86,6 +88,7 @@ function writeProp(lines, prop, depth) {
       lines.push(`${head} (`);
       for (const [k, v] of meta) lines.push(`${ind}    ${k} = ${fmtMeta(v)}`);
       lines.push(`${ind})`);
+      if (connection) lines.push(connection);
     } else {
       lines.push(head);
     }

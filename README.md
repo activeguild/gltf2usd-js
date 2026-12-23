@@ -2,7 +2,7 @@
 
 **English** | [日本語](README.ja.md)
 
-Convert glTF 2.0 (`.glb` / `.gltf`) to USDZ or USDA, in the browser or in Node.js, with **zero dependencies**.
+Convert glTF 2.0 (`.glb` / `.gltf`) to USDZ, USDA or USDC, in the browser or in Node.js, with **zero dependencies**.
 
 - One ES module that runs the same everywhere: it only uses `ArrayBuffer`, `DataView` and `TextEncoder`.
 - The output is aimed at **Apple AR Quick Look**: iOS AR Quick Look and macOS Finder Quick Look were checked on device, including skeletal animation, node animation and vertex alpha.
@@ -83,7 +83,7 @@ The async functions also convert WebP textures (`EXT_texture_webp`) to PNG or JP
 npx gltf2usd-js model.glb model.usdz
 ```
 
-Write `model.usda` as the output to get USDA text instead. For `.gltf` input, the external files are read from the input's folder (and below it only). Warnings go to stderr. Once the package is installed, the command is called `glb2usd`. `--double-sided-faces` sets the `doubleSided: "faces"` option.
+Write `model.usda` or `model.usdc` as the output to get USDA text or binary USDC instead; the textures go to the folder `model_textures/` next to it. `--usdc` makes the root layer inside a `.usdz` binary (the `layerFormat: "usdc"` option). For `.gltf` input, the external files are read from the input's folder (and below it only). Warnings go to stderr. Once the package is installed, the command is called `glb2usd`. `--double-sided-faces` sets the `doubleSided: "faces"` option.
 
 ## API
 
@@ -93,8 +93,10 @@ Write `model.usda` as the output to get USDA text instead. For `.gltf` input, th
 |---|---|---|
 | `toUsdz(input, options?)` | `Uint8Array` | USDZ package |
 | `toUsda(input, options?)` | `{ usda: string, files: { name, bytes }[] }` | USDA text plus the textures it references |
+| `toUsdc(input, options?)` | `{ usdc: Uint8Array, files }` | Binary USD (Crate) plus the textures it references |
 | `toUsdzAsync(input, options?)` | `Promise<Uint8Array>` | Like `toUsdz`, but converts WebP textures first |
 | `toUsdaAsync(input, options?)` | `Promise<{ usda, files }>` | Like `toUsda`, but converts WebP textures first |
+| `toUsdcAsync(input, options?)` | `Promise<{ usdc, files }>` | Like `toUsdc`, but converts WebP textures first |
 
 The original names `glbToUsdz`, `glbToUsda`, `glbToUsdzAsync` and `glbToUsdaAsync` are the same functions and remain supported. Despite the name, they accept `.gltf` too.
 
@@ -111,7 +113,8 @@ The original names `glbToUsdz`, `glbToUsda`, `glbToUsdzAsync` and `glbToUsdaAsyn
 | `doubleSided` | `"attribute"` | How double-sided materials are written. `"attribute"` writes USD `doubleSided`, which Quick Look and AR Quick Look ignore. `"faces"` adds a reversed copy of each triangle instead (normals become per face corner, negated on the back faces), so the back side is drawn there too; those meshes get twice the faces. |
 | `instancing` | `true` | A mesh used by several nodes is written once and referenced as an instanceable prim. `false` duplicates it. |
 | `texturePrefix` | `"textures/"` | Folder of the packaged textures |
-| `layerName` | `"model.usda"` | File name of the root layer inside the USDZ |
+| `layerFormat` | `"usda"` | Root layer of the USDZ. `"usdc"` is binary: about a third of the size for typical meshes, full float precision, and what Reality Converter requires. |
+| `layerName` | `"model.usda"` / `"model.usdc"` | File name of the root layer inside the USDZ. A name ending in `.usdc` also selects that format; a name that contradicts `layerFormat` is an error. |
 | `limits` | `DEFAULT_LIMITS` | Resource limits (see [Input validation](#input-validation)) |
 | `convertImage(bytes, mimeType)` | browser decoder | Async functions only. Returns `{ bytes, mimeType: "image/png" \| "image/jpeg" }` or `null`. In Node, pass your own (e.g. built on an image library). |
 
@@ -135,9 +138,9 @@ try {
 
 ### Lower-level exports
 
-`parseGltf`, `parseGLB`, `GltfAsset` (parsing and accessor decoding), `gltfToStage` (glTF → an in-memory USD layer), `gltfToUsda` (a `GltfAsset` → `{ usda, files }`, i.e. `gltfToStage` + `writeUsda`; unlike `toUsda` it takes a parsed asset), `writeUsda` (layer → text), `packUsdz` (files → USDZ), `browserImageConverter`, `DEFAULT_LIMITS`, `DataUnavailableError`.
+`parseGltf`, `parseGLB`, `GltfAsset` (parsing and accessor decoding), `gltfToStage` (glTF → an in-memory USD layer), `gltfToUsda` (a `GltfAsset` → `{ usda, files }`, i.e. `gltfToStage` + `writeUsda`; unlike `toUsda` it takes a parsed asset), `writeUsda` (layer → text), `writeUsdc` (layer → binary), `packUsdz` (files → USDZ), `browserImageConverter`, `DEFAULT_LIMITS`, `DataUnavailableError`.
 
-The type definitions also export the option and result types: `ConvertOptions`, `AsyncConvertOptions`, `StageOptions`, `GltfInput`, `ResourceSource`, `ImageConverter`, `Limits`, `UsdaResult`, `PackagedFile`, and others.
+The type definitions also export the option and result types: `ConvertOptions`, `AsyncConvertOptions`, `StageOptions`, `GltfInput`, `ResourceSource`, `ImageConverter`, `Limits`, `UsdaResult`, `UsdcResult`, `PackagedFile`, and others.
 
 ```ts
 import { toUsdz, type ConvertOptions } from "gltf2usd-js";
@@ -193,7 +196,7 @@ const usdz: Uint8Array = toUsdz(bytes, options);
 - **Primitive modes:** POINTS and LINES primitives are skipped with a warning.
 - **Animations:** Only one animation is converted, chosen with `options.animation`.
 - **Scenes:** Only the default scene (`scene`, or the first one) is converted; a warning lists the others.
-- **Not supported:** cameras, KHR_materials_volume / specular / sheen, the clearcoat normal texture, morph target tangents, KTX2 textures, USDC (binary) output, ZIP64.
+- **Not supported:** cameras, KHR_materials_volume / specular / sheen, the clearcoat normal texture, morph target tangents, KTX2 textures, ZIP64.
 
 Everything that is dropped is reported through `onWarning`.
 
@@ -202,7 +205,8 @@ Everything that is dropped is reported through `onWarning`.
 - **Tested viewers:** iOS AR Quick Look and macOS Finder Quick Look play the output, including skins, node animation and vertex alpha. The layout follows Apple's own samples: the default prim is the `SkelRoot`, and each `SkelAnimation` sits under its `Skeleton`.
 - **xformOp animation:** AR Quick Look does not play time-sampled xformOps. That is why node animation is written as a skeleton by default.
 - **Zero scale:** Quick Look stops skinning a whole skeleton when a joint's scale is exactly 0, for example a flipbook that scales each frame from 0 to 1, or particles that grow from 0. Every other joint in that skeleton stops moving too. So joint scales in the UsdSkel output (rest pose and animation, node animation and glTF skins) are written as at least 1e-4 in magnitude, with a warning. A part at that scale is too small to see. `animationMode: "xform"` keeps exact zeros.
-- **Reality Converter:** It accepts only packages whose root layer is USDC. USDC output is not implemented yet.
+- **Reality Converter:** It accepts only packages whose root layer is USDC, so use `layerFormat: "usdc"` (CLI: `--usdc`).
+- **USDC output:** OpenUSD reads the same content from it as from the USDA output (compared field by field), and its validators report 0 errors. It has not been checked on a device yet, neither in Quick Look nor in Reality Converter, so USDA remains the default.
 
 ## Input validation
 

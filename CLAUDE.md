@@ -2,15 +2,15 @@
 
 ## プロジェクトの目的
 
-GLB（glTF 2.0 binary）を USD（USDA / USDZ、将来 USDC）に変換する **依存ゼロの JavaScript ライブラリ**。
+GLB（glTF 2.0 binary）を USD（USDA / USDC / USDZ）に変換する **依存ゼロの JavaScript ライブラリ**。
 ブラウザと Node の両方で同じコードが動くこと（ESM、`ArrayBuffer` / `DataView` / `TextEncoder` のみ使用）が最重要の制約。
 Node 固有 API（`fs`, `Buffer`）は `cli.js` と `test/` の中だけで使い、`src/` には持ち込まない。
 
 npm パッケージ名: `gltf2usd-js`。
 
-## 現在の状態（段階 1〜4 完了。要相談事項は「要相談」を参照）
+## 現在の状態（段階 1〜5 完了。要相談事項は「要相談」を参照）
 
-`src/` 14 ファイル + 型定義 `index.d.ts`。テスト GLB（`cube.glb`、`features.glb`、`animated.glb`、`skinned.glb`、外部ファイル付き `gltf/cube.gltf`）と
+`src/` 16 ファイル + 型定義 `index.d.ts`。テスト GLB（`cube.glb`、`features.glb`、`animated.glb`、`skinned.glb`、外部ファイル付き `gltf/cube.gltf`）と
 Khronos サンプル（BoxTextured / CesiumMilkTruck / DamagedHelmet / BoxAnimated / InterpolationTest / RiggedSimple / RiggedFigure /
 CesiumMan / Fox / AnimatedMorphCube / MorphPrimitivesTest と、glTF-Draco 版のある 16 モデルすべて）を OpenUSD 26.11 の
 全 30 バリデータに通して error 0 を確認済み。
@@ -29,12 +29,14 @@ CesiumMan / Fox / AnimatedMorphCube / MorphPrimitivesTest と、glTF-Draco 版�
 | `src/names.js` | `sanitize()`, `uniqueName()` | prim 名・ジョイント名 |
 | `src/ir.js` | `Layer` / `Prim`（`attr()` / `rel()` / `child()`） | USD 側のプリム・属性ツリー。値の表現規約は冒頭コメント |
 | `src/usda.js` | `writeUsda(layer)` → USDA 文字列 | 型名から書式を決める。timeSamples 対応 |
+| `src/usdc.js` | `writeUsdc(layer)` → USDC（Crate 0.8.0）のバイト列 | 設計判断 28 |
+| `src/lz4.js` | `lz4Compress()` | LZ4 ブロックの圧縮だけ（USDC 用） |
 | `src/images.js` | `imagesToConvert()`, `browserImageConverter()`, `imageHasAlpha()` | USDZ に入れられない画像（WebP）の変換。非同期 API（`glbToUsdzAsync`）から使う |
 | `src/png.js` | `encodeGrayAlphaPng()` | 変換器が自分で作るテクスチャ（頂点アルファのランプ）用の小さな PNG 書き出し |
 | `src/usdz.js` | `packUsdz(entries)` → `Uint8Array`、`planLayout()`、`UsdzLimitError` | stored-only zip、64 バイトアライン、CRC32 自前。ZIP の上限とエントリ名を書く前に検査 |
 | `src/index.d.ts` | 公開 API の型定義（手書き） | `src/index.js` の export を変えたら必ず合わせる。export 名の一致は `test/run.js`、型は `npm run test:types`（`test/types.ts`） |
-| `src/index.js`| `toUsda()`, `toUsdz()`, `toUsdaAsync()`, `toUsdzAsync()`, `gltfToUsda()` | 公開 API。GLB と `.gltf` を受け付ける。旧名 `glbToUsda` などは同じ関数の別名（設計判断 24）。Async 版は WebP などの画像を変換してから変換する |
-| `cli.js`      | `node cli.js in.glb\|in.gltf out.usdz\|out.usda`（`--help` / `--version`） | `.gltf` の外部ファイルは同じフォルダ以下からのみ読む。npm の bin は `glb2usd` |
+| `src/index.js`| `toUsda()`, `toUsdc()`, `toUsdz()`, `toUsdaAsync()`, `toUsdcAsync()`, `toUsdzAsync()`, `gltfToUsda()` | 公開 API。GLB と `.gltf` を受け付ける。旧名 `glbToUsda` などは同じ関数の別名（設計判断 24）。Async 版は WebP などの画像を変換してから変換する |
+| `cli.js`      | `node cli.js in.glb\|in.gltf out.usdz\|out.usda\|out.usdc`（`--usdc` / `--help` / `--version`） | `.gltf` の外部ファイルは同じフォルダ以下からのみ読む。npm の bin は `glb2usd` |
 | `test/cube-glb.js` | テスト用 GLB をメモリ上で生成（Node / ブラウザ共用） | `buildCubeGlb()`（段階 1）、`buildFeatureGlb()`（段階 2）、`buildAnimatedGlb()`（段階 3）、`buildSkinnedGlb()`（段階 4）、`buildDoubleSidedGlb()`（両面マテリアル、issue #20）、`buildCubeGltf()` |
 | `test/make-glb.js` | 上記を `test/*.glb` と `test/gltf/`（外部ファイル付き .gltf）に書き出す | |
 | `test/png.js` | テスト画像用の小さな PNG エンコーダ | |
@@ -45,6 +47,7 @@ CesiumMan / Fox / AnimatedMorphCube / MorphPrimitivesTest と、glTF-Draco 版�
 | `test/run.js` | JS 側の単体テスト（prim 名、zip アライン検証） | `npm test` |
 | `test/validation.js` / `accessor.js` / `color.js` / `usdz.js` / `edge-cases.js` | 入力検証、行列 accessor、頂点カラー / アルファ、USDZ の上限、アニメーション / スキンの境界値 | `npm test`（`usdz.js` 以外はブラウザでも動く。`images.js` も） |
 | `test/transmission.js` | KHR_materials_transmission の opacity 近似（OPAQUE / BLEND / テクスチャ / MASK / unlit / metallic / displayOpacity） | `npm test` |
+| `test/usdc.js` / `usdc.py` | USDC: LZ4・half・ファイル構造・API・CLI。pxr があれば OpenUSD で USDA と USDC をフィールド単位で比較（全属性型のレイヤーとサンプル） | `npm test` |
 | `test/images.js` | WebP 画像の扱い（同期版は警告、非同期版は `convertImage` で変換） | `npm test` |
 | `test/gltf-builder.js` | テスト用に glTF / GLB を組み立てる小さなヘルパ | |
 | `test/integration/` | Khronos glTF-Sample-Assets（コミット固定、SHA-256 照合）の 22 モデルで変換・zip・内容・OpenUSD 検証 | `npm run test:integration`（ネットワーク。`-- --offline` でキャッシュのみ） |
@@ -145,12 +148,11 @@ CesiumMan / Fox / AnimatedMorphCube / MorphPrimitivesTest と、glTF-Draco 版�
 - 2 本目以降のアニメーション（`options.animation` で 1 本選ぶ。警告あり）
 - ジョイントの間にある非ジョイントノードのアニメーション（警告）、morph target の TANGENT（警告）
 - カメラ
-- USDC（Crate）出力
 
 ## 重要な設計判断（変えるときは理由を README にも書くこと）
 
 1. **glTF → USD IR → テキストの 2 段構成。**（段階 3 の頭で分割済み。分割前後で全サンプルの出力がバイト単位で一致することを確認）
-   `convert.js` は USD の書式を知らず、`usda.js` は glTF を知らない。USDC writer（段階 5）も同じ IR から書く。
+   `convert.js` は USD の書式を知らず、`usda.js` は glTF を知らない。USDC writer（段階 5）も同じ IR から書く（設計判断 28）。
    IR の値はフラットな配列（タプルも平坦化）、型は `typeName` 文字列で持つ。
 2. **座標変換はしない。** glTF と USD は両方 Y-up・右手系・メートル。UV の V だけ `1 - v` で反転する。
 3. **行列はそのまま書く。** glTF の column-major 16 要素を 4 要素ずつ 4 行で書くと USD の row-vector 規約に一致する
@@ -252,7 +254,7 @@ CesiumMan / Fox / AnimatedMorphCube / MorphPrimitivesTest と、glTF-Draco 版�
    そのまま使わない。各頂点のウェイトを重い順に並べるのは、この調査の途中で入れた変更で、Quick Look の再生には無関係だった
    （変形は変わらないので残している）。
    この 16〜18 の出力（USDA ルートの USDZ）は、iOS の AR Quick Look でもスキン・ノードアニメーションとも再生されることを確認済み。
-   Reality Converter だけはルートレイヤーが USDC でないと受け付けない（段階 5、issue #1）。
+   Reality Converter だけはルートレイヤーが USDC でないと受け付けない（`layerFormat: "usdc"`、設計判断 28）。
 19. **入力は変換前に検証する（`src/validate.js`）。** データを読む・シーンをたどるのに使う参照とバイト範囲（buffer / bufferView /
    accessor / mesh / node / skin / animation）が不正なら `GltfValidationError`（何番の何が不正かを書く）。0 埋め・切り詰めで続けない。
    マテリアル / テクスチャ / 画像 / ライト / バリアントの不正な参照は従来どおり無視して警告（見た目のデータで、無くても形は正しい）。
@@ -387,6 +389,19 @@ CesiumMan / Fox / AnimatedMorphCube / MorphPrimitivesTest と、glTF-Draco 版�
    既定の出力はバイト単位で変わらない（fixtures で確認）。`test/double-sided.js`。**Quick Look で実際に裏面が見えるかは未確認**
    （MeshoptCubeTest を `--double-sided-faces` で変換して確かめる）。
 
+28. **USDC は IR から直接書く（`src/usdc.js`、issue #1）。既定は USDA のまま。** USDZ は `layerFormat: "usdc"`（CLI `--usdc`、
+   `layerName` が `.usdc` で終わる場合も）でルートレイヤーをバイナリにする。既定を変えないのは、このライブラリの USDC を
+   **Quick Look / Reality Converter の実機でまだ確認していない**ため（確認できたら既定にするか決める）。
+   形式のバージョンは 0.8.0（ファイル全体の圧縮と 64 ビットの配列長があり、それより新しい機能は使わない）。OpenUSD のコードは使っていない。
+   int / uint の配列（16 要素以上）は差分 + LZ4、整数だけの float 配列（剛体バインドのウェイトなど）は整数として圧縮、
+   ベクトルの配列は非圧縮（形式に圧縮がない）。同じ値は 1 度だけ書く。数値は USDA の 7 桁丸めを通さず float / double のまま。
+   時刻だけは USDA と同じ 10 桁に丸め、同時刻のサンプルは後のものを残す。クォータニオンは IR が (w, x, y, z)、ファイルは (x, y, z, w)。
+   PATHS ではプロパティをトークン番号の負号で表すので、番号 0 は名前に使わない（"/" を入れてある）。
+   USDA で `connect` と値の両方がある属性は接続だけを書くので、USDC も同じにしている。
+   検証: `test/usdc.py` が両方を OpenUSD で開き、spec・フィールド・timeSamples を全部比べる（数値は相対 2e-6）。Khronos の
+   22 モデルで差 0、バリデータ error 0。大きさは DamagedHelmet のレイヤーで 1671 → 483 KB、書き出しは大きいメッシュで USDA より速い。
+   CLI の `.usda` / `.usdc` 出力はテクスチャを `<出力名>_textures/` に書く（以前の `.usda` 出力はテクスチャを書かず、参照が切れていた）。
+
 ## OpenUSD バリデータに指摘されて直した点（再発注意）
 
 - `UsdPrimvarReader_float2` の `inputs:varname` は **`string`**（`token` だと MismatchedPropertyType）
@@ -454,10 +469,8 @@ npm run demo                               # 見た目の確認: サンプルと
 - [x] モーフ: `BlendShape` prim（offsets / normalOffsets / pointIndices）+ `skel:blendShapes` + `SkelAnimation.blendShapeWeights`
 
 ### 段階 5: USDC (Crate) 出力
-- OpenUSD `pxr/usd/usd/crateFile.cpp` / `crateData.cpp` が唯一の一次資料
-- 最低限: Bootstrap ヘッダ、TOC、`TOKENS` / `STRINGS` / `FIELDS` / `FIELDSETS` / `PATHS` / `SPECS` セクション、
-  インライン値 vs 参照値、配列の圧縮（整数配列は LZ4 + 差分圧縮。LZ4 も自前で書く必要あり）
-- まず usda と同じ内容を usdc で出して `usdcat` で round-trip 比較する
+- [x] `writeUsdc()`、`toUsdc()`、`layerFormat: "usdc"`、CLI、デモのダウンロード（設計判断 28）
+- [ ] Quick Look（Mac / iOS）と Reality Converter の実機確認。問題なければ USDZ の既定を USDC にするか決める
 
 ## npm 公開・README
 
@@ -466,6 +479,8 @@ npm run demo                               # 見た目の確認: サンプルと
   `README.md`・`README.ja.md`・`LICENSE`・`THIRD_PARTY_NOTICES.md` だけ（test / demo / CLAUDE.md は含めない）。`exports` は `.` と `./package.json` のみ。
   bin は `glb2usd`（1 つだけなので `npx gltf2usd-js in.glb out.usdz` でも動く）。`prepublishOnly` で `npm test`。Node は 18 以上。
 - 公開前の確認: `npm pack --dry-run` で中身を見て、tarball を空のプロジェクトに入れて `import "gltf2usd-js"` と `npx glb2usd` を試す。
+- **CI（`.github/workflows/test.yml`）。** PR と main への push で、Node 18 / 22 の `npm test`、型検査、サイトのビルド、
+  OpenUSD での USDC 比較と結合テストを回す。`usd-core` のバージョンは publish.yml とそろえる。
 - **公開は GitHub Actions（`.github/workflows/publish.yml`）。** `v<semver>` のタグを push すると、タグのバージョンを
   `npm version --no-git-tag-version` で package.json に入れ、`npm test`・`npm run test:types`・`usd-core==26.11` で結合テスト（OpenUSD 検証込み）・
   `npm pack --dry-run` のあと `npm publish --provenance --access public` する。プレリリース（`-` を含む）は dist-tag `next`、それ以外は `latest`。

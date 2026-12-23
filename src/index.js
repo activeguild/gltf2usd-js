@@ -3,12 +3,13 @@ import { parseGLB, parseGltf, GltfAsset, resolveResource, DataUnavailableError }
 import { GltfValidationError, DEFAULT_LIMITS, resolveLimits } from "./validate.js";
 import { gltfToStage } from "./convert.js";
 import { writeUsda } from "./usda.js";
+import { writeUsdc } from "./usdc.js";
 import { packUsdz, UsdzLimitError } from "./usdz.js";
 import { Layer, Prim } from "./ir.js";
 import { imagesToConvert, browserImageConverter, isUsdzImage } from "./images.js";
 
 export {
-  parseGLB, parseGltf, GltfAsset, resolveResource, gltfToStage, writeUsda, packUsdz, Layer, Prim,
+  parseGLB, parseGltf, GltfAsset, resolveResource, gltfToStage, writeUsda, writeUsdc, packUsdz, Layer, Prim,
   GltfValidationError, DataUnavailableError, DEFAULT_LIMITS, UsdzLimitError, browserImageConverter,
 };
 
@@ -43,6 +44,8 @@ export function gltfToUsda(asset, options = {}) {
  * options.doubleSided: "attribute" (default) writes double-sided materials as USD
  *   doubleSided, which Quick Look / AR Quick Look ignore; "faces" instead adds a reversed
  *   copy of each triangle (normals per face corner, negated on the back faces).
+ * options.layerFormat: root layer of the USDZ, "usda" (default) or "usdc" (binary: smaller, full
+ *   float precision, required by Reality Converter). Only toUsdz / toUsdzAsync use it.
  * options.limits: resource limits, e.g. { maxInputBytes, maxAccessorValues, maxNodeDepth }
  *   (defaults in DEFAULT_LIMITS; Infinity disables one). maxInputBytes applies to GLB / glTF
  *   bytes, to JSON text (its UTF-8 size) and to each external buffer from options.resources;
@@ -52,13 +55,19 @@ export function gltfToUsda(asset, options = {}) {
  * throws GltfValidationError with the offending index in the message.
  */
 export function toUsda(input, options = {}) {
-  const asset = new GltfAsset(parseInput(input, options), { resources: options.resources, limits: options.limits });
-  return gltfToUsda(asset, options);
+  return gltfToUsda(openAsset(input, options), options);
+}
+
+/** Same input and options as toUsda → { usdc: Uint8Array, files }: binary USD (Crate). */
+export function toUsdc(input, options = {}) {
+  const { layer, files } = gltfToStage(openAsset(input, options), options);
+  return { usdc: writeUsdc(layer), files };
 }
 
 /** Same input and options as toUsda → USDZ bytes (Uint8Array). */
 export function toUsdz(input, options = {}) {
-  return packUsda(toUsda(input, options), options);
+  const root = rootLayer(options);
+  return packStage(gltfToStage(openAsset(input, options), options), root);
 }
 
 /**
@@ -70,7 +79,25 @@ export function toUsdz(input, options = {}) {
  * with a warning, as in toUsda.
  */
 export async function toUsdaAsync(input, options = {}) {
-  const asset = new GltfAsset(parseInput(input, options), { resources: options.resources, limits: options.limits });
+  const { layer, files } = await toStageAsync(input, options);
+  return { usda: writeUsda(layer), files };
+}
+
+/** Same input and options as toUsdaAsync → { usdc: Uint8Array, files }. */
+export async function toUsdcAsync(input, options = {}) {
+  const { layer, files } = await toStageAsync(input, options);
+  return { usdc: writeUsdc(layer), files };
+}
+
+/** Same input and options as toUsdaAsync → USDZ bytes (Uint8Array). */
+export async function toUsdzAsync(input, options = {}) {
+  const root = rootLayer(options);
+  return packStage(await toStageAsync(input, options), root);
+}
+
+/** gltfToStage after converting the images USDZ cannot hold. */
+async function toStageAsync(input, options) {
+  const asset = openAsset(input, options);
   const convert = options.convertImage ?? browserImageConverter;
   const imageOverrides = new Map();
   for (const index of imagesToConvert(asset)) {
@@ -83,17 +110,33 @@ export async function toUsdaAsync(input, options = {}) {
     }
     if (isUsdzImage(result)) imageOverrides.set(index, result);
   }
-  return gltfToUsda(asset, { ...options, imageOverrides });
+  return gltfToStage(asset, { ...options, imageOverrides });
 }
 
-/** Same input and options as toUsdaAsync → USDZ bytes (Uint8Array). */
-export async function toUsdzAsync(input, options = {}) {
-  return packUsda(await toUsdaAsync(input, options), options);
+/**
+ * Format and file name of the USDZ root layer. A layerName ending in .usdc selects USDC by
+ * itself; .usd fits both formats. USD picks its reader by extension, so a name that
+ * contradicts the format would make an unreadable package.
+ */
+function rootLayer({ layerFormat, layerName }) {
+  if (layerFormat !== undefined && layerFormat !== "usda" && layerFormat !== "usdc") {
+    throw new Error(`options.layerFormat must be "usda" or "usdc", not ${JSON.stringify(layerFormat)}`);
+  }
+  const extension = /\.(usd[ac])$/i.exec(layerName ?? "")?.[1].toLowerCase();
+  const format = layerFormat ?? extension ?? "usda";
+  if (extension && extension !== format) {
+    throw new Error(`options.layerName ${JSON.stringify(layerName)} does not match layerFormat "${format}"`);
+  }
+  return { format, name: layerName ?? `model.${format}` };
 }
 
-function packUsda({ usda, files }, options) {
-  const layerName = options.layerName ?? "model.usda";
-  return packUsdz([{ name: layerName, bytes: new TextEncoder().encode(usda) }, ...files]);
+function packStage({ layer, files }, { format, name }) {
+  const bytes = format === "usdc" ? writeUsdc(layer) : new TextEncoder().encode(writeUsda(layer));
+  return packUsdz([{ name, bytes }, ...files]);
+}
+
+function openAsset(input, options) {
+  return new GltfAsset(parseInput(input, options), { resources: options.resources, limits: options.limits });
 }
 
 function parseInput(input, { limits } = {}) {

@@ -280,6 +280,22 @@ let usdPreview = null;
 let runId = 0; // a newer run (another file or sample) makes an older, still-running one stop
 let lastInput = null; // [glb, name, resources] of the latest run, for re-converting with other options
 
+const convertOptions = (resources) => ({ resources, doubleSided: $("double-faces").checked ? "faces" : "attribute" });
+const baseName = (name) => name.replace(/\.(glb|gltf)$/i, "") || "model";
+
+// The same USDZ with a binary root layer, converted on demand (the page itself reads the text one).
+$("dl-usdc").addEventListener("click", async () => {
+  const [glb, name, resources] = lastInput;
+  try {
+    const usdz = await toUsdzAsync(glb, { ...convertOptions(resources), layerFormat: "usdc" });
+    const href = URL.createObjectURL(new Blob([usdz], { type: "model/vnd.usdz+zip" }));
+    Object.assign(document.createElement("a"), { href, download: `${baseName(name)}-usdc.usdz` }).click();
+    setTimeout(() => URL.revokeObjectURL(href), 60_000);
+  } catch (err) {
+    showError(`変換に失敗しました: ${err.message}`);
+  }
+});
+
 async function run(glb, name, resources = new Map()) {
   lastInput = [glb, name, resources];
   const id = ++runId;
@@ -303,11 +319,7 @@ async function run(glb, name, resources = new Map()) {
   try {
     const t0 = performance.now();
     // Async: WebP textures (EXT_texture_webp) are converted to PNG / JPEG by the browser.
-    usdz = await toUsdzAsync(glb, {
-      resources,
-      onWarning: (msg) => converterWarnings.push(msg),
-      doubleSided: $("double-faces").checked ? "faces" : "attribute",
-    });
+    usdz = await toUsdzAsync(glb, { ...convertOptions(resources), onWarning: (msg) => converterWarnings.push(msg) });
     ms = performance.now() - t0;
   } catch (err) {
     if (stale()) return;
@@ -364,7 +376,7 @@ async function run(glb, name, resources = new Map()) {
   renderVariantControls();
 
   // 5) Downloads
-  const base = name.replace(/\.(glb|gltf)$/i, "") || "model";
+  const base = baseName(name);
   const usdzUrl = URL.createObjectURL(new Blob([usdz], { type: "model/vnd.usdz+zip" }));
   const usdaUrl = URL.createObjectURL(new Blob([usdaText ?? ""], { type: "text/plain" }));
   urls.push(usdzUrl, usdaUrl);
