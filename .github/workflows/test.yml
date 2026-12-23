@@ -1,0 +1,56 @@
+# Tests for pull requests and main: the same checks that publish.yml runs before publishing.
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [18, 22] # 18 is the oldest supported version (package.json "engines")
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Unit tests
+        run: npm test
+      - name: Type check (src/index.d.ts)
+        if: matrix.node == 22
+        run: npm run test:types
+      - name: Demo site build
+        run: npm run build:site
+
+  openusd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the OpenUSD validators
+        run: pip install usd-core==26.11 # keep in step with publish.yml
+      - name: Khronos samples
+        uses: actions/cache@v4
+        with:
+          path: test/.cache
+          key: khronos-${{ hashFiles('test/integration/manifest.json') }}
+      - name: USDC compared with USDA in OpenUSD
+        run: node test/usdc.js
+      - name: Integration test (Khronos samples + OpenUSD validators)
+        run: npm run test:integration
