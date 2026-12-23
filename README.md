@@ -206,7 +206,7 @@ Everything that is dropped is reported through `onWarning`.
 - **xformOp animation:** AR Quick Look does not play time-sampled xformOps. That is why node animation is written as a skeleton by default.
 - **Zero scale:** Quick Look stops skinning a whole skeleton when a joint's scale is exactly 0, for example a flipbook that scales each frame from 0 to 1, or particles that grow from 0. Every other joint in that skeleton stops moving too. So joint scales in the UsdSkel output (rest pose and animation, node animation and glTF skins) are written as at least 1e-4 in magnitude, with a warning. A part at that scale is too small to see. `animationMode: "xform"` keeps exact zeros.
 - **Reality Converter:** It accepts only packages whose root layer is USDC, so use `layerFormat: "usdc"` (CLI: `--usdc`).
-- **USDC output:** OpenUSD reads the same content from it as from the USDA output (compared field by field), and its validators report 0 errors. It has not been checked on a device yet, neither in Quick Look nor in Reality Converter, so USDA remains the default.
+- **USDC output:** OpenUSD reads the same content from it as from the USDA output (compared field by field), and its validators report 0 errors. A skinned, textured sample (Khronos CesiumMan) was also confirmed to play its animation on a device. Other models have not been checked on a device in this format, so USDA remains the default.
 
 ## Input validation
 

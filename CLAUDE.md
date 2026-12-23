@@ -390,8 +390,8 @@ CesiumMan / Fox / AnimatedMorphCube / MorphPrimitivesTest と、glTF-Draco 版�
    （MeshoptCubeTest を `--double-sided-faces` で変換して確かめる）。
 
 28. **USDC は IR から直接書く（`src/usdc.js`、issue #1）。既定は USDA のまま。** USDZ は `layerFormat: "usdc"`（CLI `--usdc`、
-   `layerName` が `.usdc` で終わる場合も）でルートレイヤーをバイナリにする。既定を変えないのは、このライブラリの USDC を
-   **Quick Look / Reality Converter の実機でまだ確認していない**ため（確認できたら既定にするか決める）。
+   `layerName` が `.usdc` で終わる場合も）でルートレイヤーをバイナリにする。CesiumMan（スキン + テクスチャ）の
+   USDC 版は、実機でアニメーションが正常に再生されることをユーザーが確認済み（どのビューアかは聞いていない）。ほかのモデルは実機未確認。
    形式のバージョンは 0.8.0（ファイル全体の圧縮と 64 ビットの配列長があり、それより新しい機能は使わない）。OpenUSD のコードは使っていない。
    int / uint の配列（16 要素以上）は差分 + LZ4、整数だけの float 配列（剛体バインドのウェイトなど）は整数として圧縮、
    ベクトルの配列は非圧縮（形式に圧縮がない）。同じ値は 1 度だけ書く。数値は USDA の 7 桁丸めを通さず float / double のまま。
@@ -470,7 +470,8 @@ npm run demo                               # 見た目の確認: サンプルと
 
 ### 段階 5: USDC (Crate) 出力
 - [x] `writeUsdc()`、`toUsdc()`、`layerFormat: "usdc"`、CLI、デモのダウンロード（設計判断 28）
-- [ ] Quick Look（Mac / iOS）と Reality Converter の実機確認。問題なければ USDZ の既定を USDC にするか決める
+- [x] 実機で CesiumMan の USDC 版のアニメーション再生を確認（ユーザー）
+- [ ] USDZ の既定を USDC にするか決める
 
 ## npm 公開・README
 
