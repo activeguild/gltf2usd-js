@@ -1,7 +1,17 @@
 // USDZ packaging: zip structure, 64-byte alignment, CRC32, root layer first, entry
 // name rules and the classic-zip limits (no corrupt archive past 4 GiB / 65535 entries).
-import { crc32 as zlibCrc32 } from "node:zlib";
+import * as zlib from "node:zlib";
 import { packUsdz, planLayout, UsdzLimitError } from "../src/usdz.js";
+
+// Reference CRC32: zlib's where Node has it (20.15 / 22.2 and later), else bit by bit.
+const zlibCrc32 = zlib.crc32 ?? ((bytes) => {
+  let crc = 0xffffffff;
+  for (const b of bytes) {
+    crc ^= b;
+    for (let k = 0; k < 8; k++) crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+});
 
 let failures = 0;
 const assert = (c, m) => { if (!c) { console.error("FAIL:", m); failures++; } };
