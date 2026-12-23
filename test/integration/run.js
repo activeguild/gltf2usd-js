@@ -11,14 +11,15 @@
 // aligned, CRC32, root layer first), check that the glTF's main content survived
 // (meshes, materials, textures, skeletons, blend shapes, animation, variants), and run
 // test/validate.py (OpenUSD validators) when Python with `pxr` (pip install usd-core)
-// is available. Warnings are listed but do not fail a model; errors do.
+// is available. The USDC output must match the USDA output field by field (test/usdc.py) and
+// pass the validators as the root layer of a USDZ. Warnings are listed but do not fail a model; errors do.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { crc32 } from "node:zlib";
-import { glbToUsda, glbToUsdz } from "../../src/index.js";
+import { glbToUsda, glbToUsdz, toUsdc } from "../../src/index.js";
 
 const here = dirname(new URL(import.meta.url).pathname);
 const root = join(here, "..", "..");
@@ -141,6 +142,18 @@ for (const model of manifest.models) {
       const last = (r.stdout || "").trim().split("\n").pop() ?? "";
       validator = last || (r.stderr || "").trim().split("\n").pop();
       if (r.status !== 0 || !/^0 validation error\(s\)/.test(last)) errors.push(`OpenUSD validator: ${(r.stdout + r.stderr).trim()}`);
+
+      const quiet = { ...options, onWarning: () => {} };
+      const [usdaPath, usdcPath] = [join(tmp, `${model.id}.usda`), join(tmp, `${model.id}.usdc`)];
+      writeFileSync(usdaPath, usda);
+      writeFileSync(usdcPath, toUsdc(main.bytes, quiet).usdc);
+      const diff = spawnSync(python, [join(root, "test", "usdc.py"), usdaPath, usdcPath], { encoding: "utf8" });
+      if (diff.status !== 0) errors.push(`USDC differs from USDA: ${(diff.stdout + diff.stderr).trim()}`);
+      const binary = glbToUsdz(main.bytes, { ...quiet, layerFormat: "usdc" });
+      checkZip(binary, errors);
+      writeFileSync(out, binary);
+      const rc = spawnSync(python, [join(root, "test", "validate.py"), out], { encoding: "utf8" });
+      if (rc.status !== 0) errors.push(`OpenUSD validator (USDC root): ${(rc.stdout + rc.stderr).trim()}`);
     }
   } catch (e) {
     errors.push(`${e.name}: ${e.message}`);

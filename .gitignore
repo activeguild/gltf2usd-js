@@ -6,6 +6,7 @@ test/skinned.glb
 test/double-sided.glb
 *.usdz
 *.usda
+*.usdc
 !test/fixtures/*
 test/gltf/
 test/.cache/

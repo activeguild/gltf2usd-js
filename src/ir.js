@@ -1,6 +1,6 @@
 // Small in-memory description of a USD layer: prims, attributes, relationships
 // and metadata. src/convert.js builds it from glTF; src/usda.js writes it as
-// text (and a future USDC writer can write the same tree as binary).
+// text and src/usdc.js as binary.
 //
 // Value conventions (by attribute typeName):
 //   scalar types (float, int, bool, token, string, asset, ...)  → number / string

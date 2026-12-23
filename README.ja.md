@@ -2,7 +2,7 @@
 
 [English](README.md) | **日本語**
 
-glTF 2.0（`.glb` / `.gltf`）を USDZ / USDA に変換するライブラリです。ブラウザでも Node.js でも動き、**依存パッケージはありません**。
+glTF 2.0（`.glb` / `.gltf`）を USDZ / USDA / USDC に変換するライブラリです。ブラウザでも Node.js でも動き、**依存パッケージはありません**。
 
 - どこでも同じ 1 つの ES モジュールで動きます。使うのは `ArrayBuffer` / `DataView` / `TextEncoder` だけです。
 - 出力は **Apple の AR Quick Look** を想定しています。iOS の AR Quick Look と macOS の Finder の Quick Look で、スケルトンアニメーション・ノードアニメーション・頂点アルファを含めて実機で確認しています。
@@ -14,8 +14,14 @@ import { toUsdz } from "gltf2usd-js";
 const usdz = toUsdz(glbBytes); // Uint8Array。そのまま保存したり AR Quick Look で開いたりできる
 ```
 
+## 開発の動機
+
+- **変換をフロントエンドで完結させたい。** USDZ を作るには、ふつうサーバーやデスクトップのツールが必要です。このライブラリは変換をすべてブラウザの中で行うので、変換用のサーバーは要らず、モデルを利用者の端末の外に送る必要もありません。
+- **`usdzconvert` の代わりが必要になった。** glTF から USDZ への変換には、Apple が Python で提供していた `usdzconvert` がよく使われていましたが、ダウンロードも更新もできなくなりました。このプロジェクトは、`usdzconvert` にも Python にも頼らずに glTF を USDZ に変換する手段を提供します。
+
 ## 目次
 
+- [開発の動機](#開発の動機)
 - [インストール](#インストール)
 - [使い方](#使い方) — [Node.js](#nodejs)、[ブラウザ](#ブラウザ)、[CLI](#cli)
 - [API](#api)
@@ -83,7 +89,7 @@ USDZ には PNG と JPEG しか入れられないので、非同期版の関数�
 npx gltf2usd-js model.glb model.usdz
 ```
 
-出力のファイル名を `model.usda` にすると、USDA のテキストを書き出します。`.gltf` を入力にした場合、外部ファイルは入力ファイルと同じフォルダ（とその下）からだけ読みます。警告は標準エラーに出ます。パッケージをインストールしたあとは、`glb2usd` というコマンド名で使えます。`--double-sided-faces` を付けると `doubleSided: "faces"` オプションになります。
+出力のファイル名を `model.usda` / `model.usdc` にすると、USDA のテキスト / バイナリの USDC を書き出し、テクスチャは隣の `model_textures/` フォルダに置きます。`--usdc` を付けると `.usdz` の中のルートレイヤーがバイナリになります（`layerFormat: "usdc"` オプション）。`.gltf` を入力にした場合、外部ファイルは入力ファイルと同じフォルダ（とその下）からだけ読みます。警告は標準エラーに出ます。パッケージをインストールしたあとは、`glb2usd` というコマンド名で使えます。`--double-sided-faces` を付けると `doubleSided: "faces"` オプションになります。
 
 ## API
 
@@ -94,6 +100,8 @@ npx gltf2usd-js model.glb model.usdz
 | `toUsdz(input, options?)` | `Uint8Array` | USDZ パッケージ |
 | `toUsda(input, options?)` | `{ usda: string, files: { name, bytes }[] }` | USDA のテキストと、それが参照するテクスチャ |
 | `toUsdzAsync(input, options?)` | `Promise<Uint8Array>` | `toUsdz` と同じだが、先に WebP のテクスチャを変換する |
+| `toUsdc(input, options?)` | `{ usdc: Uint8Array, files }` | バイナリの USD（Crate）と、それが参照するテクスチャ |
+| `toUsdcAsync(input, options?)` | `Promise<{ usdc, files }>` | `toUsdc` と同じだが、先に WebP のテクスチャを変換する |
 | `toUsdaAsync(input, options?)` | `Promise<{ usda, files }>` | `toUsda` と同じだが、先に WebP のテクスチャを変換する |
 
 元の名前 `glbToUsdz` / `glbToUsda` / `glbToUsdzAsync` / `glbToUsdaAsync` も同じ関数で、引き続き使えます（名前に glb とありますが `.gltf` も受け付けます）。
@@ -111,7 +119,8 @@ npx gltf2usd-js model.glb model.usdz
 | `doubleSided` | `"attribute"` | 両面表示のマテリアルの書き方。`"attribute"` は USD の `doubleSided` を書く（Quick Look と AR Quick Look は無視する）。`"faces"` は代わりに各三角形を裏返したコピーを足す（法線は面の角ごとになり、裏面では反転）ので、裏側もそこで描かれる。そのメッシュの面数は 2 倍になる |
 | `instancing` | `true` | 複数のノードが使うメッシュを 1 回だけ書き、instanceable な参照にする。`false` にすると複製する |
 | `texturePrefix` | `"textures/"` | 同梱するテクスチャのフォルダ |
-| `layerName` | `"model.usda"` | USDZ の中のルートレイヤーのファイル名 |
+| `layerFormat` | `"usda"` | USDZ のルートレイヤーの形式。`"usdc"` はバイナリで、一般的なメッシュなら 3 分の 1 ほどの大きさになり、float の精度も落ちません。Reality Converter はこの形式を必要とします。 |
+| `layerName` | `"model.usda"` / `"model.usdc"` | USDZ の中のルートレイヤーのファイル名。`.usdc` で終わる名前にすると形式も USDC になります。`layerFormat` と食い違う名前はエラーです。 |
 | `limits` | `DEFAULT_LIMITS` | リソースの上限（[入力の検証](#入力の検証)を参照） |
 | `convertImage(bytes, mimeType)` | ブラウザのデコーダ | 非同期版だけ。`{ bytes, mimeType: "image/png" \| "image/jpeg" }` か `null` を返す。Node では、画像ライブラリなどを使った自前の関数を渡す |
 
@@ -135,9 +144,9 @@ try {
 
 ### 下位レベルの関数
 
-`parseGltf`、`parseGLB`、`GltfAsset`（パースと accessor のデコード）、`gltfToStage`（glTF → メモリ上の USD レイヤー）、`gltfToUsda`（`GltfAsset` → `{ usda, files }`。`gltfToStage` + `writeUsda` で、`toUsda` と違いパース済みの asset を受け取る）、`writeUsda`（レイヤー → テキスト）、`packUsdz`（ファイル群 → USDZ）、`browserImageConverter`、`DEFAULT_LIMITS`、`DataUnavailableError`。
+`parseGltf`、`parseGLB`、`GltfAsset`（パースと accessor のデコード）、`gltfToStage`（glTF → メモリ上の USD レイヤー）、`gltfToUsda`（`GltfAsset` → `{ usda, files }`。`gltfToStage` + `writeUsda` で、`toUsda` と違いパース済みの asset を受け取る）、`writeUsda`（レイヤー → テキスト）、`writeUsdc`（レイヤー → バイナリ）、`packUsdz`（ファイル群 → USDZ）、`browserImageConverter`、`DEFAULT_LIMITS`、`DataUnavailableError`。
 
-型定義からは、オプションと戻り値の型（`ConvertOptions`、`AsyncConvertOptions`、`StageOptions`、`GltfInput`、`ResourceSource`、`ImageConverter`、`Limits`、`UsdaResult`、`PackagedFile` など）も import できます。
+型定義からは、オプションと戻り値の型（`ConvertOptions`、`AsyncConvertOptions`、`StageOptions`、`GltfInput`、`ResourceSource`、`ImageConverter`、`Limits`、`UsdaResult`、`UsdcResult`、`PackagedFile` など）も import できます。
 
 ```ts
 import { toUsdz, type ConvertOptions } from "gltf2usd-js";
@@ -193,7 +202,7 @@ const usdz: Uint8Array = toUsdz(bytes, options);
 - **アニメーション:** 変換するのは 1 本だけで、`options.animation` で選びます。
 - **シーン:** 変換するのは既定のシーン（`scene`、なければ最初のシーン）だけです。ほかのシーンがあれば警告を出します。
 - **透過:** UsdPreviewSurface には透過・屈折がないので、透過するマテリアルは半透明で表します。完全に透過するガラスも、見えなくならないよう opacity 0.2 を残します。glTF と同じく透過するのは金属でない部分だけで、完全に金属のマテリアルは不透明のままです（`metallicRoughnessTexture` の metallic チャンネルは見ず、`metallicFactor` だけを使います）。`transmissionTexture` と、MASK・unlit のマテリアルの透過は無視します。
-- **未対応:** カメラ、KHR_materials_volume / specular / sheen、clearcoat の法線テクスチャ、モーフターゲットの接線、KTX2 のテクスチャ、USDC（バイナリ）出力、ZIP64。
+- **未対応:** カメラ、KHR_materials_volume / specular / sheen、clearcoat の法線テクスチャ、モーフターゲットの接線、KTX2 のテクスチャ、ZIP64。
 
 捨てた情報は、すべて `onWarning` で知らせます。
 
@@ -202,7 +211,8 @@ const usdz: Uint8Array = toUsdz(bytes, options);
 - **確認済みのビューア:** iOS の AR Quick Look と macOS の Finder の Quick Look で、スキン・ノードアニメーション・頂点アルファを含めて再生できます。構成は Apple の見本に合わせています（defaultPrim が `SkelRoot` で、`SkelAnimation` は `Skeleton` の子）。
 - **xformOp のアニメーション:** AR Quick Look は、時間サンプル付きの xformOp を再生しません。ノードアニメーションを既定でスケルトンとして書くのはこのためです。
 - **スケール 0:** Quick Look は、スケールがちょうど 0 のジョイントがあると、そのスケルトン全体のスキニングをやめます（例: 各コマを 0 から 1 に拡大して見せるパラパラ漫画、0 から大きくなるパーティクル）。同じスケルトンの他のジョイントも動かなくなります。そのため UsdSkel の出力（静止姿勢とアニメーション、ノードアニメーションと glTF のスキン）では、ジョイントのスケールの絶対値を 1e-4 以上にして書き、警告を出します。この大きさの部分は見えません。`animationMode: "xform"` では 0 のまま書きます。
-- **Reality Converter:** ルートレイヤーが USDC のパッケージしか受け付けません。USDC の出力はまだ実装していません。
+- **Reality Converter:** ルートレイヤーが USDC のパッケージしか受け付けないので、`layerFormat: "usdc"`（CLI は `--usdc`）を使ってください。
+- **USDC 出力:** OpenUSD で読むと USDA 出力と同じ内容で（フィールド単位で比較）、バリデータのエラーも 0 です。スキンとテクスチャのあるサンプル（Khronos の CesiumMan）では、実機でアニメーションが再生されることも確認しました。ほかのモデルはこの形式では実機で確認していないので、既定は USDA のままです。
 
 ## 入力の検証
 

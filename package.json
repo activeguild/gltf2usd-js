@@ -1,7 +1,7 @@
 {
   "name": "gltf2usd-js",
   "version": "0.1.4",
-  "description": "Dependency-free glTF / GLB to USDZ / USDA converter for browsers and Node.js — works with Apple AR Quick Look",
+  "description": "Dependency-free glTF / GLB to USDZ / USDA / USDC converter for browsers and Node.js — works with Apple AR Quick Look",
   "keywords": [
     "gltf",
     "glb",
@@ -9,6 +9,7 @@
     "usd",
     "usdz",
     "usda",
+    "usdc",
     "openusd",
     "ar-quick-look",
     "quick-look",
@@ -55,7 +56,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node test/make-glb.js && node test/run.js && node test/validation.js && node test/accessor.js && node test/color.js && node test/usdz.js && node test/edge-cases.js && node test/images.js && node test/draco.js && node test/transmission.js && node test/double-sided.js",
+    "test": "node test/make-glb.js && node test/run.js && node test/validation.js && node test/accessor.js && node test/color.js && node test/usdz.js && node test/edge-cases.js && node test/images.js && node test/draco.js && node test/transmission.js && node test/double-sided.js && node test/usdc.js",
     "test:types": "npx -y -p typescript@6.0.2 tsc -p test/tsconfig.json",
     "demo": "node demo/server.js",
     "build:site": "node scripts/build-site.js",
